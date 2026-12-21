@@ -1,0 +1,309 @@
+---
+// Theme "Editorial": magazine layout with big photography and serif headings (Casa Fiera, design A).
+// Reads the same content files as every theme, so a site can switch theme without changing content.
+// Sections marked "optional" only appear when their content is filled in.
+import './theme.css';
+import Base from '../../layouts/Base.astro';
+import BookingBox from '../../components/BookingBox.astro';
+import PageScripts from '../../components/PageScripts.astro';
+import { settings, page, ui, locales, pathFor, licenceFor, md, LANGUAGE_NAMES } from '../../lib/content.js';
+import { airbnbUrl } from '../../lib/booking.js';
+import { vacationRentalSchema } from '../../lib/schema.js';
+
+const { locale } = Astro.props;
+const s = settings();
+const p = page(locale);
+const t = ui(locale);
+const langs = locales();
+const site = Astro.site;
+
+const listingUrl = airbnbUrl(s);
+const licence = licenceFor(s, t);
+const waUrl = `https://wa.me/${s.whatsapp_number}?text=${encodeURIComponent(p.direct?.whatsapp_message || '')}`;
+const mapUrl = s.map_url || `https://www.google.com/maps/search/?api=1&query=${s.latitude},${s.longitude}`;
+
+// Gallery: the first five photos make the magazine grid, any others follow as a row of thumbnails.
+const gallery = p.gallery || [];
+const mainShots = gallery.slice(0, 5);
+const moreShots = gallery.slice(5);
+const story = p.story;
+const location = p.location?.heading ? p.location : null; // optional
+const rules = p.rules?.heading ? p.rules : null; // optional
+// Optional "why book direct" points get their own section near the top. Without points,
+// the direct block is the smaller "returning guests" note in the reviews band.
+const directPoints = s.book_direct_enabled && p.direct?.points?.length ? p.direct : null;
+const directNote = s.book_direct_enabled && p.direct && !directPoints ? p.direct : null;
+// Optional written reviews; without them, the Airbnb card is shown (if there is a listing).
+const reviewItems = p.reviews?.items || [];
+const showReviewsEmbed = !reviewItems.length && listingUrl;
+const schema = vacationRentalSchema({ s, p, t, locale, site });
+---
+<Base locale={locale} seo={p.seo} schema={schema}>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href={p.hero.image} fetchpriority="high" />
+  </Fragment>
+  <a class="skip" href="#main">{t.skip_to_content}</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href={pathFor(locale)}>{s.site_name.split(',')[0]}</a>
+      <nav class="main-nav" aria-label="Main">
+        <a href="#house">{t.nav_house || 'The house'}</a>
+        {story && <a href="#story">{t.nav_area || story.eyebrow}</a>}
+        {location && <a href="#area">{location.heading}</a>}
+        {!location && p.faq?.length > 0 && <a href="#faq">{t.faq_heading}</a>}
+      </nav>
+      <div class="header-actions">
+        {langs.length > 1 && (
+          <ul class="lang-switch" aria-label="Language">
+            {langs.map((l) => (
+              <li><a href={pathFor(l)} hreflang={l} lang={l} aria-current={l === locale ? 'page' : undefined}>{l.toUpperCase()}</a></li>
+            ))}
+          </ul>
+        )}
+        <a class="btn btn-small" href="#book">{p.booking.heading}</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <div class="hero-text">
+        <p class="eyebrow">{s.address_locality}</p>
+        <h1>{p.hero.headline}</h1>
+        {p.hero.subheading ? <h2 class="hero-tagline">{p.hero.subheading}</h2> : <p class="hero-tagline">{p.hero.tagline}</p>}
+        {p.hero.subheading && p.hero.tagline && <p class="hero-note">{p.hero.tagline}</p>}
+        {p.hero.badge && <p class="hero-badge">{p.hero.badge}</p>}
+      </div>
+      <div class="hero-photo">
+        <img src={p.hero.image} alt={p.hero.image_alt} width="1600" height="1320" fetchpriority="high" decoding="async" />
+      </div>
+    </section>
+
+    <section id="book" class="booking wrap">
+      <h2 class="visually-hidden">{p.booking.heading}</h2>
+      <BookingBox locale={locale} settings={s} page={p} ui={t} />
+      <ul class="facts">
+        <li><strong>{p.facts.guests}</strong> {t.guests_plural}</li>
+        <li><strong>{p.facts.bedrooms}</strong> {t.bedrooms}</li>
+        <li>{p.facts.beds}</li>
+        <li>{p.facts.bathrooms}</li>
+      </ul>
+    </section>
+
+    {p.intro && (
+      <section class="intro wrap">
+        <div class="intro-text" set:html={md(p.intro)} />
+      </section>
+    )}
+
+    {directPoints && (
+      <section class="section why-direct">
+        <div class="wrap why-direct-inner">
+          <div>
+            <h2>{directPoints.heading}</h2>
+            {directPoints.body && <p class="prose">{directPoints.body}</p>}
+            <div class="why-direct-actions">
+              <a class="btn" href="#book">{p.booking.heading}</a>
+              {directPoints.button_label && <a class="btn btn-outline" href={waUrl} rel="noopener" target="_blank">{directPoints.button_label}</a>}
+            </div>
+          </div>
+          <ul class="points">
+            {directPoints.points.map((pt) => <li>{pt}</li>)}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    <section id="house" class={directPoints ? 'section alt' : 'section'}>
+      <div class="wrap house">
+        <div>
+          <p class="eyebrow">{t.nav_house || 'The house'}</p>
+          <h2>{p.about.heading}</h2>
+          {p.about.subheading && <p class="subheading">{p.about.subheading}</p>}
+          {p.rooms?.length > 0 && (
+            <dl class="rooms" aria-label={t.rooms_heading}>
+              {p.rooms.map((r) => (<div><dt>{r.name}</dt><dd>{r.description}</dd></div>))}
+            </dl>
+          )}
+        </div>
+        <div>
+          <div class="prose" set:html={md(p.about.body)} />
+          {p.amenities?.length > 0 && (
+            <div class="amenities">
+              <h3>{t.amenities_heading}</h3>
+              <ul>{p.amenities.map((a) => <li>{t.amenity_names[a] || a}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+
+    {mainShots.length > 0 && (
+      <section id="photos" class={directPoints ? 'section' : 'section alt'} aria-label={p.photos?.heading ? undefined : 'Photos'}>
+        <div class="wrap">
+          {p.photos?.heading && (
+            <div class="section-head">
+              <h2>{p.photos.heading}</h2>
+              {p.photos.intro && <p class="prose">{p.photos.intro}</p>}
+            </div>
+          )}
+          <div class="gallery">
+            {mainShots.map((g, i) => (
+              <figure>
+                <a href={g.image} class="lightbox-link"><img src={g.image} alt={g.alt} width="1200" height="800" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" /></a>
+                {g.caption && <figcaption>{g.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+          {moreShots.length > 0 && (
+            <div class="gallery gallery-more">
+              {moreShots.map((g) => (
+                <figure>
+                  <a href={g.image} class="lightbox-link"><img src={g.image} alt={g.alt} width="1200" height="800" loading="lazy" decoding="async" /></a>
+                  {g.caption && <figcaption>{g.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+    <dialog class="lightbox" aria-label="Photo">
+      <img alt="" />
+      <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    </dialog>
+
+    {story && (
+      <section id="story" class="section">
+        <div class="wrap">
+          <div class="story-intro">
+            <div>
+              <p class="eyebrow">{story.eyebrow}</p>
+              <h2>{story.heading}</h2>
+            </div>
+            <div class="prose" set:html={md(story.body)} />
+          </div>
+          {story.timeline?.length > 0 && (
+            <ol class="timeline">
+              {story.timeline.map((x) => (<li><span class="year">{x.year}</span>{x.text}</li>))}
+            </ol>
+          )}
+        </div>
+      </section>
+    )}
+
+    {location && (
+      <section id="area" class={story ? 'section alt' : 'section'}>
+        <div class="wrap area">
+          <div>
+            <p class="eyebrow">{t.around_heading || 'Around the house'}</p>
+            <h2>{location.heading}</h2>
+            <div class="prose" set:html={md(location.body)} />
+            <a class="text-link" href={mapUrl} rel="noopener" target="_blank">{t.open_map} ↗</a>
+          </div>
+          {location.transport?.length > 0 && (
+            <ul class="transport">
+              {location.transport.map((x) => (<li><span>{x.place}</span><span>{x.time}</span></li>))}
+            </ul>
+          )}
+        </div>
+      </section>
+    )}
+
+    {(reviewItems.length > 0 || showReviewsEmbed || directNote) && (
+      <section class="band section">
+        <div class="wrap">
+          {reviewItems.length > 0 && (
+            <div class="reviews">
+              <div class="section-head">
+                <h2>{p.reviews.heading}</h2>
+                {p.reviews.summary && <p>{p.reviews.summary}</p>}
+              </div>
+              <ul class="review-list">
+                {reviewItems.map((r) => (
+                  <li>
+                    <figure>
+                      {r.title && <h3>{r.title}</h3>}
+                      <blockquote>{r.text}</blockquote>
+                      <figcaption>{[r.name, r.from].filter(Boolean).join(' · ')}</figcaption>
+                    </figure>
+                  </li>
+                ))}
+              </ul>
+              {p.reviews.note && <p class="review-note">{p.reviews.note}</p>}
+            </div>
+          )}
+          {(showReviewsEmbed || directNote) && (
+            <div class="band-inner">
+              {showReviewsEmbed && (
+                <div>
+                  <h2>{p.reviews.heading}</h2>
+                  <div class="airbnb-embed-holder">
+                    <div class="airbnb-embed-frame" data-id={s.airbnb_listing_id} data-view="home" data-hide-price="true">
+                      <a href={listingUrl} rel="nofollow noopener" target="_blank">{s.site_name} on Airbnb ↗</a>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {directNote && (
+                <div class="direct">
+                  <p class="eyebrow">{t.returning || 'Returning guests'}</p>
+                  <h2>{directNote.heading}</h2>
+                  <p>{directNote.body}</p>
+                  <a class="btn btn-light" href={waUrl} rel="noopener" target="_blank">{directNote.button_label}</a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+
+    {(rules || p.faq?.length > 0) && (
+      <section id="faq" class="section">
+        <div class={rules ? 'wrap info' : 'wrap info info-faq-only'}>
+          {rules && (
+            <div>
+              <h2>{rules.heading}</h2>
+              <p class="times"><span><strong>{t.check_in}</strong> {rules.check_in}</span><span><strong>{t.check_out}</strong> {rules.check_out}</span></p>
+              {rules.list?.length > 0 && <ul class="rules-list">{rules.list.map((r) => <li>{r}</li>)}</ul>}
+            </div>
+          )}
+          {p.faq?.length > 0 && (
+            <div class="faq">
+              <h2>{t.faq_heading}</h2>
+              {p.faq.map((f) => (
+                <details>
+                  <summary>{f.question}</summary>
+                  <div set:html={md(f.answer)} />
+                </details>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="footer-brand">{s.site_name.split(',')[0]}</p>
+        <p>{s.address_street ? `${s.address_street}, ${s.address_locality}` : s.address_locality}</p>
+      </div>
+      {(s.email || licence) && (
+        <div>
+          {s.email && <p><a href={`mailto:${s.email}`}>{s.email}</a></p>}
+          {licence && <p>{licence.label}: {licence.number}</p>}
+        </div>
+      )}
+      <div>
+        {langs.length > 1 && <p>{langs.map((l) => <a href={pathFor(l)} hreflang={l}>{LANGUAGE_NAMES[l] || l}</a>)}</p>}
+        <p>© {new Date().getFullYear()} {s.site_name}</p>
+      </div>
+    </div>
+  </footer>
+
+  <PageScripts />
+</Base>

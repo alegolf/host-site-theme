@@ -1,0 +1,33 @@
+---
+// The availability box, shared by every theme. Themes style it through the
+// .booking-form / .booking-embed classes. Where it sends guests is set per site
+// (and per language) in settings.yaml: see lib/booking.js.
+import { bookingFor } from '../lib/booking.js';
+
+const { locale, settings: s, page: p, ui: t } = Astro.props;
+const b = bookingFor(s, locale);
+---
+{b.type === 'link' ? (
+  <form class="booking-form" action={b.url} method="get" data-min-nights={s.min_nights} data-error={t.date_error}>
+    <label>
+      <span>{t.check_in}</span>
+      <input type="date" name={b.params.check_in} required />
+    </label>
+    <label>
+      <span>{t.check_out}</span>
+      <input type="date" name={b.params.check_out} required />
+    </label>
+    <label>
+      <span>{t.guests}</span>
+      <select name={b.params.guests}>
+        {Array.from({ length: s.max_guests }, (_, i) => i + 1).map((n) => (
+          <option value={n} selected={n === 2}>{n} {n === 1 ? t.guest : t.guests_plural}</option>
+        ))}
+      </select>
+    </label>
+    <button class="btn" type="submit">{p.booking.button_label}</button>
+    <p class="form-error" role="alert" hidden></p>
+  </form>
+) : (
+  <div class="booking-embed" set:html={b.html} />
+)}

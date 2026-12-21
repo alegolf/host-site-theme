@@ -1,0 +1,65 @@
+# Host site theme
+
+Shared Astro theme for short-term rental host websites by AG Creative Shapes.
+Each site installs it from this private repo, pinned to a version tag:
+
+    "@agcreative/host-site-theme": "git+https://github.com/alegolf/host-site-theme.git#v1.0.0"
+
+and adds it in `astro.config.mjs`:
+
+    import hostSiteTheme, { discoverLocales } from '@agcreative/host-site-theme';
+    integrations: [hostSiteTheme()]
+
+On your Mac, `npm install` uses your normal GitHub login. On GitHub Actions the site's
+deploy workflow needs a `THEME_TOKEN` secret: a fine-grained token with read-only
+"Contents" access to this repo (see the site's README).
+
+## Releasing a version
+
+1. Change the theme here, bump `version` in package.json, commit.
+2. Tag it: `git tag v1.1.0 && git push --tags`.
+3. In each site, change the `#v1.0.0` in package.json to the new tag, run `npm install`,
+   check with `npm run dev`, commit and push. (Dependabot can open these pull requests.)
+
+Versioning: patch = fixes for every site; minor = new optional sections or settings;
+major = visible design changes, which each site takes on when ready.
+
+## What a site must provide
+
+- `src/content/settings.yaml`, `home.<lang>.yaml`, `ui.<lang>.yaml`
+- `public/images/`, `public/admin/config.yml`
+- optional `src/styles/overrides.css`
+- `astro.config.mjs` with `integrations: [hostSiteTheme()]`
+
+## Themes
+
+- `made-in-bow`: blue-and-white porcelain, matchbox-label frames (The Matchbox)
+- `editorial`: magazine layout, big photos, Cormorant Garamond + Inter, one accent colour (Casa Fiera, design A).
+  A site changes the accent in `overrides.css`: `:root { --accent: #8a3b24; --accent-deep: #6d2c1a; }`
+
+Every theme offers the same preset names (colours: default, terracotta, green, navy; fonts: classic, modern, friendly) so the CMS shows one list; each theme defines its own version in `themes/meta.js`, with the CSS variables a custom accent replaces. `lib/look.js` writes the choice into the page head as `html:root { ... }`.
+
+Only the chosen theme is built into a site: the integration points `host-theme/Home` at it.
+
+## Adding a theme
+
+1. `themes/<name>/Home.astro` (import `./theme.css` before `Base`; use `BookingBox`, `PageScripts` and `vacationRentalSchema`) and `themes/<name>/theme.css`
+2. Add it to `themes/meta.js` (label, accent variables, colour presets, font pairings); don't load fonts in Home.astro, the layout does
+3. Add it to the `theme` select in each site's CMS config
+
+## Content the themes understand
+
+Required: `seo`, `hero` (headline, tagline, image, image_alt), `facts`, `booking`, `about`.
+Optional, shown only when filled in: `hero.subheading` (an h2 under the name), `hero.badge`,
+`intro`, `direct` (with `points`: a "why book direct" section; without: a returning-guests note),
+`about.subheading`, `rooms`, `amenities`, `photos` (heading, intro), `gallery`, `story`,
+`location`, `reviews.items` (written reviews; otherwise the Airbnb card), `rules`, `faq`.
+Text fields accept paragraphs and links written as `[text](address)`.
+
+Settings: `theme`, `colours`, `fonts`, `accent_custom`, `hide_from_search`, `booking_*`,
+`licence`, `email`, `address_street`, `address`, `map_url`, `latitude`/`longitude`.
+
+## Hiding a site from search engines
+
+`hide_from_search: true` in settings.yaml: robots.txt blocks everything, every page gets a
+noindex tag and every response a noindex header (`_headers`). Remove it at launch.

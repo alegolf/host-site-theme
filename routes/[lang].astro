@@ -1,0 +1,10 @@
+---
+import { locales, DEFAULT_LOCALE } from '../lib/content.js';
+import Home from 'host-theme/Home';
+
+export function getStaticPaths() {
+  return locales().filter((l) => l !== DEFAULT_LOCALE).map((lang) => ({ params: { lang } }));
+}
+const { lang } = Astro.params;
+---
+<Home locale={lang} />

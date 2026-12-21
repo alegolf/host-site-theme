@@ -1,0 +1,48 @@
+---
+import { locales, pathFor, settings, hiddenFromSearch, DEFAULT_LOCALE } from '../lib/content.js';
+import { lookFor } from '../lib/look.js';
+// The site's own small style changes, loaded after the theme's CSS (optional file).
+import.meta.glob('/src/styles/overrides.css', { eager: true });
+
+const { locale, seo, schema } = Astro.props;
+const s = settings();
+// Colours, fonts and custom accent chosen in settings.yaml (see lib/look.js).
+const look = lookFor(s);
+const site = Astro.site;
+const langs = locales();
+const canonical = new URL(pathFor(locale), site).href;
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    {hiddenFromSearch(s) && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonical} />
+    {langs.length > 1 && langs.map((l) => (
+      <link rel="alternate" hreflang={l} href={new URL(pathFor(l), site).href} />
+    ))}
+    {langs.length > 1 && <link rel="alternate" hreflang="x-default" href={new URL(pathFor(DEFAULT_LOCALE), site).href} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={seo.description} />
+    <meta property="og:url" content={canonical} />
+    {seo.og_image && <meta property="og:image" content={new URL(seo.og_image, site).href} />}
+    <meta name="theme-color" content={look.themeColor} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="head" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={look.fontsUrl} />
+    {look.css && <style is:inline set:html={look.css} />}
+    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+  </head>
+  <body>
+    <slot />
+    {s.analytics_token && (
+      <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: s.analytics_token })}></script>
+    )}
+  </body>
+</html>

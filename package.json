@@ -1,0 +1,10 @@
+{
+  "name": "@agcreative/host-site-theme",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Astro theme for short-term rental host websites (AG Creative Shapes).",
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "lib", "layouts", "components", "routes", "themes"],
+  "peerDependencies": { "astro": "^7.4.0", "yaml": "^2.9.0" }
+}

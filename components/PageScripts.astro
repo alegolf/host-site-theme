@@ -1,0 +1,58 @@
+---
+// Behaviour shared by every theme: booking date checks, the Airbnb card loading
+// only when near the screen, and a simple photo lightbox.
+// Themes provide .booking-form, .airbnb-embed-holder, .lightbox and .lightbox-link.
+---
+<script>
+  // Booking form: validate dates, then send guests to Airbnb with dates and guests pre-filled.
+  const form = document.querySelector('.booking-form');
+  if (form) {
+    const [inEl, outEl] = form.querySelectorAll('input[type=date]');
+    const err = form.querySelector('.form-error');
+    const minNights = Number(form.dataset.minNights || 1);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+    inEl.min = iso(new Date());
+    inEl.addEventListener('change', () => {
+      if (!inEl.value) return;
+      outEl.min = addDays(inEl.value, minNights);
+      if (!outEl.value || outEl.value < outEl.min) outEl.value = outEl.min;
+    });
+    form.addEventListener('submit', (e) => {
+      if (inEl.value && outEl.value && outEl.value <= inEl.value) {
+        e.preventDefault();
+        err.textContent = form.dataset.error;
+        err.hidden = false;
+      }
+    });
+  }
+
+  // Airbnb embed: load Airbnb's script only when the section is near the screen.
+  const holder = document.querySelector('.airbnb-embed-holder');
+  if (holder && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.airbnb.co.uk/embeddable/airbnb_jssdk';
+        holder.appendChild(s);
+      }
+    }, { rootMargin: '400px' });
+    io.observe(holder);
+  }
+
+  // Simple lightbox using the native <dialog>.
+  const dlg = document.querySelector('.lightbox');
+  document.querySelectorAll('.lightbox-link').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      if (!dlg?.showModal) return;
+      e.preventDefault();
+      const img = dlg.querySelector('img');
+      img.src = a.getAttribute('href');
+      img.alt = a.querySelector('img')?.alt || '';
+      dlg.showModal();
+    });
+  });
+  dlg?.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+</script>
