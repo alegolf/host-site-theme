@@ -1,7 +1,7 @@
 # Host site theme
 
 Shared Astro theme for short-term rental host websites by AG Creative Shapes.
-Each site installs it from this private repo, pinned to a version tag:
+Each site installs it from this repo, pinned to a version tag:
 
     "@agcreative/host-site-theme": "git+https://github.com/alegolf/host-site-theme.git#v1.0.0"
 
@@ -10,9 +10,7 @@ and adds it in `astro.config.mjs`:
     import hostSiteTheme, { discoverLocales } from '@agcreative/host-site-theme';
     integrations: [hostSiteTheme()]
 
-On your Mac, `npm install` uses your normal GitHub login. On GitHub Actions the site's
-deploy workflow needs a `THEME_TOKEN` secret: a fine-grained token with read-only
-"Contents" access to this repo (see the site's README).
+This repo is public, so sites install it without any token.
 
 ## Releasing a version
 
