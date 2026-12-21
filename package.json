@@ -1,6 +1,6 @@
 {
   "name": "@agcreative/host-site-theme",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Shared Astro theme for short-term rental host websites (AG Creative Shapes).",
