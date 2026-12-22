@@ -25,6 +25,16 @@
         err.hidden = false;
       }
     });
+    // "Check availability" buttons go straight to the booking page. If the guest has already
+    // picked dates in the form, take them along.
+    document.querySelectorAll('a.book-link').forEach((a) => {
+      a.addEventListener('click', () => {
+        if (a.getAttribute('href').startsWith('#') || !inEl.value || !outEl.value || outEl.value <= inEl.value) return;
+        const url = new URL(a.href);
+        new FormData(form).forEach((v, k) => url.searchParams.set(k, String(v)));
+        a.href = url.href;
+      });
+    });
   }
 
   // Airbnb embed: load Airbnb's script only when the section is near the screen.

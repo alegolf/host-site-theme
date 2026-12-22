@@ -1,0 +1,7 @@
+---
+// A line icon from lib/icons.js. Decorative: the text next to it carries the meaning.
+import { ICONS } from '../lib/icons.js';
+const { name, fallback = 'check', size = 22 } = Astro.props;
+const shapes = ICONS[name] || ICONS[fallback];
+---
+<svg class="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={shapes} />

@@ -51,11 +51,15 @@ Required: `seo`, `hero` (headline, tagline, image, image_alt), `facts`, `booking
 Optional, shown only when filled in: `hero.subheading` (an h2 under the name), `hero.badge`,
 `intro`, `direct` (with `points`: a "why book direct" section; without: a returning-guests note),
 `about.subheading`, `rooms`, `amenities`, `photos` (heading, intro), `gallery`, `story`,
-`location`, `reviews.items` (written reviews; otherwise the Airbnb card), `rules`, `faq`.
+`location` (with `directions`: one card per way of getting there), `reviews.items` (written
+reviews; otherwise the Airbnb card), `rules`, `faq`.
+`icon` on `location.transport`, `location.directions` and `reviews.items` takes a name from
+`lib/icons.js` (Lucide line icons); amenities get theirs automatically.
 Text fields accept paragraphs and links written as `[text](address)`.
 
 Settings: `theme`, `colours`, `fonts`, `accent_custom`, `hide_from_search`, `booking_*`,
-`licence`, `email`, `address_street`, `address`, `map_url`, `latitude`/`longitude`.
+`licence`, `phone`, `email`, `logo`, `logo_footer` (light version for the dark footer),
+`logo_with_name` (true when the logo is only a symbol), `address_street`, `address`, `map_url`, `latitude`/`longitude`.
 
 ## Hiding a site from search engines
 
