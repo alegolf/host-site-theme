@@ -24,7 +24,10 @@ const site = Astro.site;
 
 const listingUrl = airbnbUrl(s);
 const bookUrl = bookingLinkFor(s, locale);
-const bookingType = bookingFor(s, locale).type;
+const booking = bookingFor(s, locale);
+const bookingType = booking.type;
+// Taken nights and prices in the calendar: only the AG Creative booking app offers them (worker/index.js).
+const live = s.live_availability === true && booking.provider === 'booking-app';
 const shortName = s.site_name.split(',')[0];
 const showName = !s.logo || s.logo_with_name === true;
 const licence = licenceFor(s, t);
@@ -149,7 +152,7 @@ const nav = [
           {p.booking.intro && <p class="lead">{p.booking.intro}</p>}
         </div>
         <div class:list={['booking-card', bookingType]}>
-          {bookingType === 'link' && <Calendar locale={locale} ui={t} minNights={s.min_nights} />}
+          {bookingType === 'link' && <Calendar locale={locale} ui={t} minNights={s.min_nights} live={live} />}
           <BookingBox locale={locale} settings={s} page={p} ui={t} />
         </div>
         <ul class="facts">

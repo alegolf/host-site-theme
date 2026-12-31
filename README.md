@@ -77,6 +77,13 @@ Settings: `theme`, `colours`, `fonts`, `accent_custom`, `hide_from_search`, `boo
 `licence`, `phone`, `email`, `logo`, `logo_footer` (light version for the dark footer),
 `logo_with_name` (true when the logo is only a symbol), `address_street`, `address`, `map_url`, `latitude`/`longitude`.
 
+## Taken nights and prices in the calendar (`bold`)
+
+`live_availability: true` in settings.yaml, for sites on the AG Creative booking app. The site
+then needs its Worker (`worker/index.js` explains the three lines of setup). It relays the app's
+public availability and prices, kept for 15 minutes. Without it, or when the app can't be
+reached, the calendar is a plain date picker.
+
 ## Hiding a site from search engines
 
 `hide_from_search: true` in settings.yaml: robots.txt blocks everything, every page gets a

@@ -1,108 +1,235 @@
 ---
 // Two-month date picker that fills in the check-in and check-out fields of the BookingBox
-// next to it. It doesn't know which nights are taken: the booking page checks that.
-// Drawn in the browser, so without JavaScript the plain date fields still work.
-const { locale, ui: t, minNights = 1 } = Astro.props;
+// next to it. Drawn in the browser, so without JavaScript the plain date fields still work.
+// With `live`, it also shows taken nights, nightly prices and the total for the chosen stay,
+// read from worker/index.js. If that can't be reached it stays a plain date picker, and the
+// booking page always checks dates and price again.
+const { locale, ui: t, minNights = 1, live = false } = Astro.props;
+const keys = ['taken', 'choose_check_in', 'choose_check_out', 'min_stay', 'price_note', 'price_note_cleaning', 'night_one', 'night_other', 'extra_guest', 'cleaning', 'tourist_tax', 'total', 'tax_included', 'free_cancellation_until', 'dates_unavailable'];
+const labels = Object.fromEntries(keys.map((k) => [k, t[k]]));
 ---
-<div class="calendar" data-locale={locale} data-min-nights={minNights} hidden>
+<div class="calendar" data-locale={locale} data-min-nights={minNights} data-live={live ? 'true' : undefined} data-labels={live ? JSON.stringify(labels) : undefined} hidden>
   <button type="button" class="cal-nav cal-prev" aria-label={t.month_previous}>‹</button>
   <button type="button" class="cal-nav cal-next" aria-label={t.month_next}>›</button>
   <div class="cal-months"></div>
+  {live && <p class="cal-note" aria-live="polite"></p>}
 </div>
 <script>
+  type Day = { date: string; free: boolean; in: boolean; out: boolean; min: number; price?: number };
   const cal = document.querySelector<HTMLElement>('.calendar');
   const form = document.querySelector<HTMLFormElement>('.booking-form');
   if (cal && form) {
     const [inEl, outEl] = form.querySelectorAll<HTMLInputElement>('input[type=date]');
+    const guestsEl = form.querySelector('select')!;
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const err = form.querySelector<HTMLElement>('.form-error');
     const months = cal.querySelector<HTMLElement>('.cal-months')!;
+    const note = cal.querySelector<HTMLElement>('.cal-note');
     const prev = cal.querySelector<HTMLButtonElement>('.cal-prev')!;
     const next = cal.querySelector<HTMLButtonElement>('.cal-next')!;
-    const lang = cal.dataset.locale;
+    const lang = cal.dataset.locale === 'en' ? 'en-GB' : cal.dataset.locale;
     const minNights = Number(cal.dataset.minNights || 1);
+    const L: Record<string, string> = JSON.parse(cal.dataset.labels || '{}');
     const DAY = 864e5;
     // Dates are handled as YYYY-MM-DD in UTC, so clock changes can't shift a day.
     const iso = (d: Date) => d.toISOString().slice(0, 10);
     const at = (s: string) => new Date(`${s}T00:00:00Z`);
     const add = (s: string, n: number) => iso(new Date(at(s).getTime() + n * DAY));
     const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, { ...o, timeZone: 'UTC' });
+    const money = (cents: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+    const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+    const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
     const now = new Date();
     const today = iso(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
     const [y0, m0] = [now.getFullYear(), now.getMonth()];
-    const LAST = 17; // how many months ahead the calendar goes
+    let last = 17; // how many months ahead the calendar goes
     // In the last days of a month, open on the next one.
     let offset = new Date(y0, m0, now.getDate() + 4).getMonth() === m0 ? 0 : 1;
     let picking = false; // check-in chosen, waiting for check-out
+    let days: Map<string, Day> | null = null; // live availability, once loaded
+    let info: { guests: number; cleaning: number | null } | null = null;
+
+    // Check-out dates that work with this check-in: every night free, long enough.
+    const checkOuts = (from: string) => {
+      const ok = new Set<string>();
+      if (!days?.get(from)?.in) return ok;
+      for (let n = 1; n <= 90 && days.get(add(from, n - 1))?.free; n++) {
+        const d = add(from, n);
+        if (n >= days.get(from)!.min && days.get(d)?.out) ok.add(d);
+      }
+      return ok;
+    };
+    const valid = () => !days || !inEl.value || !outEl.value || checkOuts(inEl.value).has(outEl.value);
 
     const dayNames = Array.from({ length: 7 }, (_, i) => fmt({ weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
     const draw = () => {
+      const outs = picking && days ? checkOuts(inEl.value) : new Set<string>();
       months.replaceChildren(...[0, 1].map((k) => {
         const first = new Date(Date.UTC(y0, m0 + offset + k, 1));
-        const box = document.createElement('div');
-        box.className = 'cal-month';
-        const title = document.createElement('p');
-        title.className = 'cal-title';
-        title.textContent = fmt({ month: 'long', year: 'numeric' }).format(first);
-        const grid = document.createElement('div');
-        grid.className = 'cal-grid';
+        const box = el('div', 'cal-month');
+        const grid = el('div', 'cal-grid');
         dayNames.forEach((n) => {
-          const s = document.createElement('span');
-          s.className = 'cal-dow';
+          const s = el('span', 'cal-dow', n);
           s.setAttribute('aria-hidden', 'true');
-          s.textContent = n;
           grid.append(s);
         });
         const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
         for (let n = 1; n <= count; n++) {
           const d = iso(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), n)));
-          const b = document.createElement('button');
+          const day = days?.get(d);
+          const b = el('button') as HTMLButtonElement;
           b.type = 'button';
-          b.textContent = String(n);
           b.dataset.date = d;
-          b.setAttribute('aria-label', fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(at(d)));
+          b.append(el('span', '', String(n)));
           if (n === 1) b.style.gridColumnStart = String(((first.getUTCDay() + 6) % 7) + 1);
-          b.disabled = d < today;
           const edge = d === inEl.value || d === outEl.value;
-          b.className = edge ? 'edge' : inEl.value && outEl.value && d > inEl.value && d < outEl.value ? 'inside' : '';
+          const taken = !!days && d >= today && !day?.free;
+          b.disabled = d < today || (!!days && !day?.in && !outs.has(d));
+          b.classList.toggle('edge', edge);
+          b.classList.toggle('inside', !!inEl.value && !!outEl.value && d > inEl.value && d < outEl.value);
+          b.classList.toggle('taken', taken && !edge && !outs.has(d));
+          b.classList.toggle('option', outs.has(d));
+          let label = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(at(d));
+          if (day?.price && d >= today) {
+            b.append(el('small', '', money(day.price)));
+            label += `, ${money(day.price)}`;
+          }
+          if (taken && !outs.has(d)) label += `, ${L.taken}`;
+          b.setAttribute('aria-label', label);
           b.setAttribute('aria-pressed', String(edge));
           grid.append(b);
         }
-        box.append(title, grid);
+        box.append(el('p', 'cal-title', fmt({ month: 'long', year: 'numeric' }).format(first)), grid);
         return box;
       }));
       prev.disabled = offset === 0;
-      next.disabled = offset >= LAST - 1;
+      next.disabled = offset >= last - 1;
+      if (note && days && info) {
+        const min = picking ? days.get(inEl.value)?.min || 1 : 1;
+        const step = picking ? L.choose_check_out + (min > 1 ? ` ${fill(L.min_stay, { n: min })}` : '') : !inEl.value ? L.choose_check_in : '';
+        const prices = info.cleaning === null ? '' : fill(info.cleaning ? L.price_note_cleaning : L.price_note, { n: info.guests, amount: money(info.cleaning) });
+        note.replaceChildren(...(step ? [el('strong', '', step), ' '] : []), prices);
+      }
     };
-    const move = (n: number) => { offset = Math.min(LAST - 1, Math.max(0, offset + n)); draw(); };
+
+    // The total for the chosen stay, worked out by the booking app.
+    const total = el('div', 'stay-price');
+    total.setAttribute('aria-live', 'polite');
+    total.hidden = true;
+    if (cal.dataset.live) button.before(total);
+    let asked = '';
+    const price = async () => {
+      if (!days) return;
+      if (err) {
+        const bad = !valid();
+        err.hidden = !bad;
+        if (bad) {
+          const min = days.get(inEl.value)?.min || 1;
+          const short = !!days.get(inEl.value)?.in && outEl.value > inEl.value && outEl.value < add(inEl.value, min);
+          err.textContent = short ? fill(L.min_stay, { n: min }) : L.dates_unavailable;
+        }
+      }
+      const key = inEl.value && outEl.value && valid() ? new URLSearchParams({ checkIn: inEl.value, checkOut: outEl.value, adults: guestsEl.value }).toString() : '';
+      if (key === asked) return;
+      asked = key;
+      if (!key) { total.hidden = true; return; }
+      total.classList.add('loading');
+      try {
+        const res = await fetch(`/api/quote?${key}`);
+        if (!res.ok) throw new Error(String(res.status));
+        const q = await res.json();
+        if (asked !== key) return; // the guest has already picked something else
+        total.classList.remove('loading');
+        total.hidden = !q.bookable;
+        if (!q.bookable) {
+          if (err) { err.textContent = L.dates_unavailable; err.hidden = false; }
+          return;
+        }
+        const row = (label: string, cents: number, cls = '') => {
+          const r = el('p', cls);
+          r.append(el('span', '', label), el('span', '', money(cents)));
+          return r;
+        };
+        total.replaceChildren(
+          row(q.nights === 1 ? L.night_one : fill(L.night_other, { n: q.nights }), q.accommodation),
+          ...(q.extraGuests ? [row(L.extra_guest, q.extraGuests)] : []),
+          ...(q.cleaning ? [row(L.cleaning, q.cleaning)] : []),
+          ...(q.taxOnTop ? [row(L.tourist_tax, q.taxOnTop)] : []),
+          row(L.total, q.total, 'sum'),
+          ...(q.taxIncluded ? [el('p', 'small', L.tax_included)] : []),
+          ...(q.freeCancellationUntil ? [el('p', 'small good', fill(L.free_cancellation_until, { date: fmt({ day: 'numeric', month: 'long' }).format(at(q.freeCancellationUntil)) }))] : []),
+        );
+      } catch {
+        if (asked === key) { total.hidden = true; asked = ''; }
+      }
+    };
+
+    const move = (n: number) => { offset = Math.min(last - 1, Math.max(0, offset + n)); draw(); };
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
     months.addEventListener('click', (e) => {
       const d = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-date]')?.dataset.date;
       if (!d) return;
-      if (picking && d >= add(inEl.value, minNights)) {
+      if (picking && (days ? checkOuts(inEl.value).has(d) : d >= add(inEl.value, minNights))) {
         outEl.value = d;
         picking = false;
       } else {
         inEl.value = d;
-        outEl.min = add(d, minNights);
+        outEl.min = add(d, days?.get(d)?.min || minNights);
         outEl.value = '';
         picking = true;
       }
-      const err = form.querySelector<HTMLElement>('.form-error');
       if (err) err.hidden = true;
       draw();
+      price();
       months.querySelector<HTMLButtonElement>(`button[data-date="${d}"]`)?.focus({ preventScroll: true });
     });
     // Dates typed into the fields: wait for the form's own checks, then show them.
-    form.addEventListener('change', () => setTimeout(() => {
+    form.addEventListener('change', (e) => setTimeout(() => {
+      // The form suggests the shortest stay; with live data that is the first check-out that works.
+      if (e.target === inEl && days && !valid()) {
+        const first = [...checkOuts(inEl.value)][0];
+        if (first) { outEl.value = first; outEl.min = first; }
+      }
       picking = !!inEl.value && !outEl.value;
-      if (inEl.value) {
+      if (inEl.value && e.target !== guestsEl) {
         const d = at(inEl.value);
         const m = (d.getUTCFullYear() - y0) * 12 + d.getUTCMonth() - m0;
-        if (m >= 0 && m < LAST && (m < offset || m > offset + 1)) offset = Math.min(m, LAST - 1);
+        if (m >= 0 && m < last && (m < offset || m > offset + 1)) offset = Math.min(m, last - 1);
       }
       draw();
+      price();
     }));
+    form.addEventListener('submit', (e) => {
+      if (valid()) return;
+      e.preventDefault();
+      price();
+    });
     draw();
     cal.hidden = false;
+
+    // Live data loads when the calendar comes near the screen, not on every visit.
+    if (cal.dataset.live) {
+      const load = async () => {
+        try {
+          const res = await fetch('/api/calendar');
+          if (!res.ok) return;
+          const data = await res.json();
+          days = new Map(data.days.map((d: Day) => [d.date, d]));
+          info = data;
+          const end = at(data.days.at(-1).date);
+          last = Math.min(last, (end.getUTCFullYear() - y0) * 12 + end.getUTCMonth() - m0);
+          cal.classList.add('has-prices');
+          draw();
+          price();
+        } catch { /* stays a plain date picker */ }
+      };
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          if (entries.some((x) => x.isIntersecting)) { io.disconnect(); load(); }
+        }, { rootMargin: '600px' });
+        io.observe(cal);
+      } else load();
+    }
   }
 </script>
