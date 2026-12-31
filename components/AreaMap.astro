@@ -1,0 +1,32 @@
+---
+// A branded map: a plain image drawn from OpenStreetMap data, with the labels on top as
+// SVG text so they stay sharp, translatable and in the site's font. No cookies, no scripts.
+// location.map_image    the picture
+// location.map_width / map_height   the coordinate grid used by the labels (default 1350 x 880)
+// location.map_route    optional walking route, an SVG path on that grid
+// location.map_labels   [{ type: home | poi | area | water, label, note, x, y }]
+import Icon from './Icon.astro';
+const { location: l, mapUrl, linkLabel } = Astro.props;
+const w = l.map_width || 1350;
+const h = l.map_height || 880;
+const labels = l.map_labels || [];
+const side = (p) => p.side || 'right';
+---
+<div class="map">
+  <img src={l.map_image} alt={l.map_alt || ''} width={w * 2} height={h * 2} loading="lazy" decoding="async" />
+  <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    {l.map_route && <path class="map-route" d={l.map_route} />}
+    {labels.map((p) => (
+      <g class={`map-${p.type || 'poi'} side-${side(p)}`} transform={`translate(${p.x} ${p.y})${p.angle ? ` rotate(${p.angle})` : ''}`}>
+        {p.type === 'home' && <><circle class="halo" r="44" /><circle class="dot" r="24" /><path d="M-9 6v-11l9-7 9 7v11z" fill="#fff" /></>}
+        {(!p.type || p.type === 'poi') && <circle class="dot" r="9" />}
+        <g class="map-text">
+          <text>{p.label}</text>
+          {p.note && <text class="map-note" y="32">{p.note}</text>}
+        </g>
+      </g>
+    ))}
+  </svg>
+  <span class="map-credit">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a> contributors</span>
+  <a class="map-pill" href={mapUrl} rel="noopener" target="_blank"><Icon name="pin" size={18} />{linkLabel}</a>
+</div>

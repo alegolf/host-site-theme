@@ -3,7 +3,7 @@
 import './theme.css';
 import Base from '../../layouts/Base.astro';
 import BookingBox from '../../components/BookingBox.astro';
-import { settings, page, ui, locales, pathFor, licenceFor, LANGUAGE_NAMES } from '../../lib/content.js';
+import { settings, page, ui, locales, pathFor, licenceFor, storyText, LANGUAGE_NAMES } from '../../lib/content.js';
 import { airbnbUrl } from '../../lib/booking.js';
 import { vacationRentalSchema } from '../../lib/schema.js';
 import PageScripts from '../../components/PageScripts.astro';
@@ -124,7 +124,7 @@ const schema = vacationRentalSchema({ s, p, t, locale, site });
           <div class="story-intro">
             <p class="eyebrow">{story.eyebrow}</p>
             <h2>{story.heading}</h2>
-            <div set:html={md(story.body)} />
+            <div set:html={md(storyText(story))} />
           </div>
           {story.timeline?.length > 0 && (
             <ol class="timeline">

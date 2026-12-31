@@ -1,0 +1,422 @@
+---
+// Theme "Bold": huge tight headlines, lots of white space, one strong accent, full-width
+// photos and thin line icons (Casa Fiera, design D "Bold type, river palette").
+// Reads the same content files as every theme. Every section below the booking box
+// only appears when its content is filled in.
+import './theme.css';
+import Base from '../../layouts/Base.astro';
+import BookingBox from '../../components/BookingBox.astro';
+import Calendar from '../../components/Calendar.astro';
+import AreaMap from '../../components/AreaMap.astro';
+import PageScripts from '../../components/PageScripts.astro';
+import Icon from '../../components/Icon.astro';
+import { settings, page, ui, locales, pathFor, licenceFor, md, directPoint, LANGUAGE_NAMES } from '../../lib/content.js';
+import { airbnbUrl, bookingFor, bookingLinkFor } from '../../lib/booking.js';
+import { AMENITY_ICONS } from '../../lib/icons.js';
+import { vacationRentalSchema } from '../../lib/schema.js';
+
+const { locale } = Astro.props;
+const s = settings();
+const p = page(locale);
+const t = ui(locale);
+const langs = locales();
+const site = Astro.site;
+
+const listingUrl = airbnbUrl(s);
+const bookUrl = bookingLinkFor(s, locale);
+const bookingType = bookingFor(s, locale).type;
+const shortName = s.site_name.split(',')[0];
+const showName = !s.logo || s.logo_with_name === true;
+const licence = licenceFor(s, t);
+const waUrl = s.whatsapp_number && `https://wa.me/${s.whatsapp_number}?text=${encodeURIComponent(p.direct?.whatsapp_message || '')}`;
+const mapUrl = s.map_url || `https://www.google.com/maps/search/?api=1&query=${s.latitude},${s.longitude}`;
+
+// The town at the end of the name takes the accent colour: "Casa Fiera Treviso".
+const town = s.address_locality || '';
+const endsWithTown = town && p.hero.headline.endsWith(` ${town}`);
+const nameStart = endsWithTown ? p.hero.headline.slice(0, -town.length) : p.hero.headline;
+// The chip draws its own star, so a star typed in the text is dropped.
+const badge = p.hero.badge?.replace(/^★\s*/, '');
+const badgeStar = badge !== p.hero.badge;
+
+const directPoints = s.book_direct_enabled && p.direct?.points?.length ? p.direct : null;
+const directNote = s.book_direct_enabled && p.direct && !directPoints ? p.direct : null;
+const highlights = p.highlights?.items?.length ? p.highlights : null;
+const story = p.story?.heading ? p.story : null;
+const storyItems = story?.items || [];
+const storyRoutes = story?.routes || [];
+const location = p.location?.heading ? p.location : null;
+const rules = p.rules?.heading ? p.rules : null;
+const reviewItems = (p.reviews?.items || []).filter((r) => r.text?.trim());
+const showReviewsEmbed = !reviewItems.length && listingUrl;
+const cta = p.cta?.heading ? p.cta : null;
+const closing = p.closing?.text ? p.closing : null;
+
+// Gallery: first photo big, second wide, the rest single; the last one stretches so that
+// every row ends flush, on four columns (desktop) and on two (phone).
+const gallery = p.gallery || [];
+const span = (i) => {
+  const n = gallery.length;
+  if (n <= 2) return n === 1 ? 'full' : 'wide';
+  if (i === 0) return 'big';
+  if (n === 3) return 'wide';
+  if (i === 1) return 'wide';
+  const left = (n - 4) % 4; // photos in the last, incomplete row
+  if (left === 3 && i === n - 1) return 'wide';
+  if (left === 2 && i >= n - 2) return 'wide';
+  if (left === 1 && i === n - 1) return 'full';
+  return '';
+};
+const phoneWide = (i) => i === 0 || (i === gallery.length - 1 && gallery.length % 2 === 0);
+const schema = vacationRentalSchema({ s, p, t, locale, site });
+
+const nav = [
+  ['#house', t.nav_house || 'The house'],
+  gallery.length > 0 && ['#photos', t.nav_photos],
+  story && ['#story', t.nav_area || story.eyebrow],
+  location && ['#area', location.heading],
+  p.faq?.length > 0 && ['#faq', t.nav_faq],
+].filter(Boolean);
+---
+<Base locale={locale} seo={p.seo} schema={schema}>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href={p.hero.image} fetchpriority="high" />
+  </Fragment>
+  <a class="skip" href="#main">{t.skip_to_content}</a>
+
+  <header class="site-header wrap">
+    <a class:list={['brand', s.logo && (showName ? 'brand-symbol' : 'brand-logo')]} href={pathFor(locale)}>
+      {s.logo && <img src={s.logo} alt={showName ? '' : shortName} />}
+      {showName && <span>{shortName}</span>}
+    </a>
+    <nav class="main-nav" aria-label="Main">
+      {nav.map(([href, label]) => <a href={href}>{label}</a>)}
+    </nav>
+    <div class="header-actions">
+      {langs.length > 1 && (
+        <ul class="lang-switch" aria-label={t.languages}>
+          {langs.map((l) => (
+            <li><a href={pathFor(l)} hreflang={l} lang={l} aria-current={l === locale ? 'page' : undefined}>{l.toUpperCase()}</a></li>
+          ))}
+        </ul>
+      )}
+      <a class="btn btn-small book-link" href={bookUrl}>{t.book_short}</a>
+      <details class="menu">
+        <summary aria-label={t.menu}><span></span><span></span></summary>
+        <nav aria-label={t.menu}>{nav.map(([href, label]) => <a href={href}>{label}</a>)}</nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <div class="hero-photo">
+        <img src={p.hero.image} alt={p.hero.image_alt} width="1300" height="867" fetchpriority="high" decoding="async" />
+        {badge && <p class="chip">{badgeStar && <span class="star" aria-hidden="true">★</span>}{badge}</p>}
+      </div>
+      <div class="hero-text">
+        <h1>{nameStart}{endsWithTown && <span class="accent">{town}</span>}</h1>
+        <div class="hero-side">
+          {p.hero.subheading && <h2>{p.hero.subheading}</h2>}
+          <p class={p.hero.subheading ? 'hero-facts' : 'hero-lead'}>{p.hero.tagline}</p>
+        </div>
+      </div>
+    </section>
+
+    {directPoints && (
+      <section class="why wrap" aria-labelledby="why-direct">
+        <h2 id="why-direct" class="eyebrow">{directPoints.heading}</h2>
+        {directPoints.body && <p class="lead">{directPoints.body}</p>}
+        <ul class="why-list">
+          {directPoints.points.map(directPoint).map((pt) => (
+            <li><Icon name={pt.icon} size={26} /><div><h3>{pt.title}</h3>{pt.text && <p>{pt.text}</p>}</div></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {p.intro && (
+      <section class="welcome wrap">
+        <p class="eyebrow">{t.welcome}</p>
+        <div class="welcome-text" set:html={md(p.intro)} />
+      </section>
+    )}
+
+    <section id="book" class="booking">
+      <div class="wrap">
+        <div class="head">
+          <h2>{p.booking.heading}</h2>
+          {p.booking.intro && <p class="lead">{p.booking.intro}</p>}
+        </div>
+        <div class:list={['booking-card', bookingType]}>
+          {bookingType === 'link' && <Calendar locale={locale} ui={t} minNights={s.min_nights} />}
+          <BookingBox locale={locale} settings={s} page={p} ui={t} />
+        </div>
+        <ul class="facts">
+          <li><Icon name="users" />{p.facts.guests} {t.guests_plural}</li>
+          <li><Icon name="home" />{p.facts.bedrooms} {t.bedrooms}</li>
+          <li><Icon name="bed" />{p.facts.beds}</li>
+          <li><Icon name="bath" />{p.facts.bathrooms}</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="house" class="section wrap">
+      <div class="head head-top">
+        <div>
+          <p class="eyebrow">{t.nav_house || 'The house'}</p>
+          <h2>{p.about.heading}</h2>
+          {p.about.subheading && <p class="subheading">{p.about.subheading}</p>}
+        </div>
+        <div class="lead" set:html={md(p.about.body)} />
+      </div>
+      {p.rooms?.length > 0 && (
+        <dl class="rooms" aria-label={t.rooms_heading}>
+          {p.rooms.map((r) => (<div><dt>{r.name}</dt><dd>{r.description}</dd></div>))}
+        </dl>
+      )}
+      {p.amenities?.length > 0 && (
+        <>
+          <h3 class="eyebrow">{t.amenities_heading}</h3>
+          <ul class="tiles">{p.amenities.map((a) => <li><Icon name={AMENITY_ICONS[a]} size={26} /><span>{t.amenity_names[a] || a}</span></li>)}</ul>
+        </>
+      )}
+    </section>
+
+    {gallery.length > 0 && (
+      <section id="photos" class="section wrap" aria-label={p.photos?.heading ? undefined : t.nav_photos}>
+        {p.photos?.heading && (
+          <div class="head">
+            <div>
+              <p class="eyebrow">{t.nav_photos}</p>
+              <h2>{p.photos.heading}</h2>
+            </div>
+            {p.photos.intro && <p class="lead">{p.photos.intro}</p>}
+          </div>
+        )}
+        <div class="gallery">
+          {gallery.map((g, i) => (
+            <figure class:list={[span(i), phoneWide(i) && 'phone-wide']}>
+              <a href={g.image} class="lightbox-link"><img src={g.image} alt={g.alt} width="1300" height="867" loading="lazy" decoding="async" /></a>
+              {g.caption && <figcaption>{g.caption}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </section>
+    )}
+    <dialog class="lightbox" aria-label={t.nav_photos}>
+      <img alt="" />
+      <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    </dialog>
+
+    {highlights && (
+      <section class="section wrap">
+        {highlights.heading && (
+          <div class="head">
+            <h2>{highlights.heading}</h2>
+            {highlights.intro && <p class="lead">{highlights.intro}</p>}
+          </div>
+        )}
+        <ul class="numbers">
+          {highlights.items.map((x) => (
+            <li><Icon name={x.icon} size={26} /><p class="number">{x.value}</p><p>{x.label}</p></li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {story && (
+      <section id="story" class="section wrap">
+        <div class="head">
+          <div>
+            {story.eyebrow && <p class="eyebrow">{story.eyebrow}</p>}
+            <h2>{story.heading}</h2>
+          </div>
+          <div class="lead" set:html={md(story.body)} />
+        </div>
+        {(story.image || storyItems.length > 0 || storyRoutes.length > 0 || story.note || story.link?.url) && (
+          <div class="story">
+            {(story.image || (storyItems.length > 0 && storyRoutes.length > 0)) && (
+              <div>
+                {story.image
+                  ? <img class="story-photo" src={story.image} alt={story.image_alt || ''} loading="lazy" decoding="async" />
+                  : <Fragment><ul class="rows">{storyItems.map((x) => <li><Icon name={x.icon} size={24} /><div><h3>{x.title}</h3><div set:html={md(x.text)} /></div></li>)}</ul></Fragment>}
+                {story.image && story.note && <p class="story-note">{story.note}</p>}
+              </div>
+            )}
+            <div>
+              {(story.image || !storyRoutes.length) && storyItems.length > 0 && (
+                <ul class="rows">{storyItems.map((x) => <li><Icon name={x.icon} size={24} /><div><h3>{x.title}</h3><div set:html={md(x.text)} /></div></li>)}</ul>
+              )}
+              {storyRoutes.length > 0 && (
+                <div class="routes">
+                  {story.routes_heading && <h3 class="eyebrow">{story.routes_heading}</h3>}
+                  <ul>
+                    {storyRoutes.map((r) => (
+                      <li><a href={r.url} rel="noopener" target="_blank"><Icon name="route" /><strong>{r.distance}</strong><span>{r.name}</span><Icon name="arrow" size={18} /></a></li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {!story.image && story.note && <p class="story-note">{story.note}</p>}
+              {story.link?.url && <a class="more" href={story.link.url}>{story.link.label} <Icon name="arrow" size={18} /></a>}
+            </div>
+          </div>
+        )}
+        {story.timeline?.length > 0 && (
+          <ol class="timeline">
+            {story.timeline.map((x) => (<li><span class="number">{x.year}</span>{x.text}</li>))}
+          </ol>
+        )}
+      </section>
+    )}
+
+    {location && (
+      <section id="area" class="area">
+        <div class="wrap">
+          <div class="head">
+            <div>
+              <p class="eyebrow">{t.around_heading}</p>
+              <h2>{location.heading}</h2>
+            </div>
+            <div class="lead" set:html={md(location.body)} />
+          </div>
+          <div class:list={['area-grid', !location.map_image && 'no-map']}>
+            {location.transport?.length > 0 && (
+              <ul class="transport">
+                {location.transport.map((x) => (<li><Icon name={x.icon} fallback="pin" /><span>{x.place}</span><strong>{x.time}</strong></li>))}
+              </ul>
+            )}
+            {location.map_image && <AreaMap location={location} mapUrl={mapUrl} linkLabel={t.open_map} />}
+          </div>
+          {!location.map_image && <a class="more" href={mapUrl} rel="noopener" target="_blank"><Icon name="pin" size={18} /> {t.open_map}</a>}
+          {location.directions?.length > 0 && (
+            <ul class="directions">
+              {location.directions.map((x) => (
+                <li>
+                  <Icon name={x.icon} fallback="pin" size={28} />
+                  <h3>{x.title}</h3>
+                  <div set:html={md(x.text)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    )}
+
+    {(reviewItems.length > 0 || showReviewsEmbed) && (
+      <section class="reviews">
+        <div class="wrap">
+          <div class="head">
+            <h2>{p.reviews.heading}</h2>
+            {p.reviews.summary && <p class="lead">{p.reviews.summary}</p>}
+          </div>
+          {reviewItems.length > 0 ? (
+            <ul class:list={['review-list', [2, 4].includes(reviewItems.length) && 'pairs']}>
+              {reviewItems.map((r) => (
+                <li>
+                  <figure>
+                    {r.rating
+                      ? <span class="stars" role="img" aria-label={t.stars.replace('{n}', r.rating)}>{'★'.repeat(Math.round(r.rating))}</span>
+                      : <Icon name={r.icon} fallback="quote" size={24} />}
+                    {r.title && <h3>{r.title}</h3>}
+                    <blockquote>{r.text}</blockquote>
+                    <figcaption>{[r.name, r.from].filter(Boolean).join(' · ')}</figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div class="airbnb-embed-holder">
+              <div class="airbnb-embed-frame" data-id={s.airbnb_listing_id} data-view="home" data-hide-price="true">
+                <a href={listingUrl} rel="nofollow noopener" target="_blank">{s.site_name} on Airbnb ↗</a>
+              </div>
+            </div>
+          )}
+          {p.reviews.note && <p class="review-note">{p.reviews.note}</p>}
+        </div>
+      </section>
+    )}
+
+    {rules && (
+      <section class="section wrap">
+        <div class="head head-top">
+          <div>
+            <h2>{rules.heading}</h2>
+            <p class="times"><span><strong>{t.check_in}</strong> {rules.check_in}</span><span><strong>{t.check_out}</strong> {rules.check_out}</span></p>
+          </div>
+          {rules.list?.length > 0 && <ul class="rules-list">{rules.list.map((r) => <li>{r}</li>)}</ul>}
+        </div>
+      </section>
+    )}
+
+    {p.faq?.length > 0 && (
+      <section id="faq" class="section wrap faq">
+        <h2>{t.faq_heading}</h2>
+        <div>
+          {p.faq.map((f) => (
+            <details>
+              <summary>{f.question}<Icon name="plus" /></summary>
+              <div set:html={md(f.answer)} />
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
+
+    {(cta || directNote) && (
+      <section class="section wrap">
+        <div class="cta">
+          <div>
+            <h2>{cta ? cta.heading : directNote.heading}</h2>
+            {(cta ? cta.body : directNote.body) && <p>{cta ? cta.body : directNote.body}</p>}
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-light book-link" href={bookUrl}>{p.booking.heading} <Icon name="arrow" size={18} /></a>
+            {waUrl && p.direct?.button_label && <a class="btn btn-ghost" href={waUrl} rel="noopener" target="_blank"><Icon name="message" size={18} />{p.direct.button_label}</a>}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {closing && (
+      <section class:list={['section', 'wrap', 'closing', !closing.image && 'closing-text-only']}>
+        <p>{closing.text}</p>
+        {closing.image && <img src={closing.image} alt={closing.image_alt || ''} width="1300" height="867" loading="lazy" decoding="async" />}
+      </section>
+    )}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        {(s.logo_footer || s.logo) && <img class:list={['footer-logo', showName && 'footer-symbol']} src={s.logo_footer || s.logo} alt={showName ? '' : shortName} loading="lazy" />}
+        <p>{showName && <><strong>{shortName}</strong><br /></>}{s.address_street && <>{s.address_street}<br /></>}{[s.address_street && s.address?.postal_code, s.address_locality].filter(Boolean).join(' ')}</p>
+      </div>
+      {(s.phone || s.email) && (
+        <div>
+          <h2>{t.contact}</h2>
+          {s.phone && <p class="contact"><Icon name="phone" size={18} /><a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{s.phone}</a></p>}
+          {s.email && <p class="contact"><Icon name="mail" size={18} /><a href={`mailto:${s.email}`}>{s.email}</a></p>}
+        </div>
+      )}
+      {licence && <div><h2>{t.licence_heading}</h2><p>{licence.label} {licence.number}</p></div>}
+      {langs.length > 1 && (
+        <div>
+          <h2>{t.languages}</h2>
+          <p class="footer-langs">{langs.map((l) => <a href={pathFor(l)} hreflang={l} lang={l}>{LANGUAGE_NAMES[l] || l}</a>)}</p>
+        </div>
+      )}
+      <p class="copyright">© {new Date().getFullYear()} {s.site_name}</p>
+    </div>
+  </footer>
+
+  <PageScripts />
+  <script>
+    // Phone menu: close it once a link is chosen, or with Escape.
+    const menu = document.querySelector<HTMLDetailsElement>('.menu');
+    menu?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('nav a')) menu.open = false; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) menu.open = false; });
+  </script>
+</Base>

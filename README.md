@@ -35,6 +35,9 @@ major = visible design changes, which each site takes on when ready.
 - `editorial`: magazine layout, big photos, Cormorant Garamond + Inter, one accent colour (Casa Fiera, design A).
   A site changes the accent in `overrides.css`: `:root { --accent: #8a3b24; --accent-deep: #6d2c1a; }`
 
+- `bold`: huge tight headlines, white space, one strong accent, thin line icons, Inter Tight (Casa Fiera, design D).
+  Its softer and darker tints follow a custom accent by themselves.
+
 Every theme offers the same preset names (colours: default, terracotta, green, navy; fonts: classic, modern, friendly) so the CMS shows one list; each theme defines its own version in `themes/meta.js`, with the CSS variables a custom accent replaces. `lib/look.js` writes the choice into the page head as `html:root { ... }`.
 
 Only the chosen theme is built into a site: the integration points `host-theme/Home` at it.
@@ -53,6 +56,19 @@ Optional, shown only when filled in: `hero.subheading` (an h2 under the name), `
 `about.subheading`, `rooms`, `amenities`, `photos` (heading, intro), `gallery`, `story`,
 `location` (with `directions`: one card per way of getting there), `reviews.items` (written
 reviews; otherwise the Airbnb card), `rules`, `faq`.
+
+Laid out by `bold` (other themes ignore them, or show the story parts as text):
+`direct.points` as `{ icon, title, text }` instead of plain text (every theme takes both);
+`booking.intro`; `highlights` (heading, intro, `items`: icon, value, label);
+`story.items` (icon, title, text), `story.routes` (distance, name, url) with `routes_heading`,
+`story.note`, `story.link` (label, url), `story.image`; `reviews.items[].rating` (1 to 5 stars,
+only what the guest really gave); `cta` (heading, body); `closing` (text, image, image_alt);
+and the branded map: `location.map_image`, `map_alt`, `map_route` (an SVG path) and `map_labels`
+(type home | poi | area | water, label, note, x, y, angle, side) on a 1350 x 880 grid
+(or `map_width` x `map_height`). The map picture is drawn from OpenStreetMap data, so the
+credit shown on it must stay.
+
+Small labels a site's ui files don't have come from `lib/labels.js` (en, it, de, fr).
 `icon` on `location.transport`, `location.directions` and `reviews.items` takes a name from
 `lib/icons.js` (Lucide line icons); amenities get theirs automatically.
 Text fields accept paragraphs and links written as `[text](address)`.

@@ -7,7 +7,7 @@ import Base from '../../layouts/Base.astro';
 import BookingBox from '../../components/BookingBox.astro';
 import PageScripts from '../../components/PageScripts.astro';
 import Icon from '../../components/Icon.astro';
-import { settings, page, ui, locales, pathFor, licenceFor, md, LANGUAGE_NAMES } from '../../lib/content.js';
+import { settings, page, ui, locales, pathFor, licenceFor, md, directPoint, storyText, LANGUAGE_NAMES } from '../../lib/content.js';
 import { airbnbUrl, bookingLinkFor } from '../../lib/booking.js';
 import { AMENITY_ICONS } from '../../lib/icons.js';
 import { vacationRentalSchema } from '../../lib/schema.js';
@@ -118,7 +118,7 @@ const schema = vacationRentalSchema({ s, p, t, locale, site });
             </div>
           </div>
           <ul class="points">
-            {directPoints.points.map((pt) => <li>{pt}</li>)}
+            {directPoints.points.map(directPoint).map((pt) => <li>{pt.text ? <><strong>{pt.title}</strong><br />{pt.text}</> : pt.title}</li>)}
           </ul>
         </div>
       </section>
@@ -191,7 +191,7 @@ const schema = vacationRentalSchema({ s, p, t, locale, site });
               <p class="eyebrow">{story.eyebrow}</p>
               <h2>{story.heading}</h2>
             </div>
-            <div class="prose" set:html={md(story.body)} />
+            <div class="prose" set:html={md(storyText(story))} />
           </div>
           {story.timeline?.length > 0 && (
             <ol class="timeline">

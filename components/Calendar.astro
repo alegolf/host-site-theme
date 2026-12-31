@@ -1,0 +1,108 @@
+---
+// Two-month date picker that fills in the check-in and check-out fields of the BookingBox
+// next to it. It doesn't know which nights are taken: the booking page checks that.
+// Drawn in the browser, so without JavaScript the plain date fields still work.
+const { locale, ui: t, minNights = 1 } = Astro.props;
+---
+<div class="calendar" data-locale={locale} data-min-nights={minNights} hidden>
+  <button type="button" class="cal-nav cal-prev" aria-label={t.month_previous}>‹</button>
+  <button type="button" class="cal-nav cal-next" aria-label={t.month_next}>›</button>
+  <div class="cal-months"></div>
+</div>
+<script>
+  const cal = document.querySelector<HTMLElement>('.calendar');
+  const form = document.querySelector<HTMLFormElement>('.booking-form');
+  if (cal && form) {
+    const [inEl, outEl] = form.querySelectorAll<HTMLInputElement>('input[type=date]');
+    const months = cal.querySelector<HTMLElement>('.cal-months')!;
+    const prev = cal.querySelector<HTMLButtonElement>('.cal-prev')!;
+    const next = cal.querySelector<HTMLButtonElement>('.cal-next')!;
+    const lang = cal.dataset.locale;
+    const minNights = Number(cal.dataset.minNights || 1);
+    const DAY = 864e5;
+    // Dates are handled as YYYY-MM-DD in UTC, so clock changes can't shift a day.
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const at = (s: string) => new Date(`${s}T00:00:00Z`);
+    const add = (s: string, n: number) => iso(new Date(at(s).getTime() + n * DAY));
+    const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, { ...o, timeZone: 'UTC' });
+    const now = new Date();
+    const today = iso(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+    const [y0, m0] = [now.getFullYear(), now.getMonth()];
+    const LAST = 17; // how many months ahead the calendar goes
+    // In the last days of a month, open on the next one.
+    let offset = new Date(y0, m0, now.getDate() + 4).getMonth() === m0 ? 0 : 1;
+    let picking = false; // check-in chosen, waiting for check-out
+
+    const dayNames = Array.from({ length: 7 }, (_, i) => fmt({ weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
+    const draw = () => {
+      months.replaceChildren(...[0, 1].map((k) => {
+        const first = new Date(Date.UTC(y0, m0 + offset + k, 1));
+        const box = document.createElement('div');
+        box.className = 'cal-month';
+        const title = document.createElement('p');
+        title.className = 'cal-title';
+        title.textContent = fmt({ month: 'long', year: 'numeric' }).format(first);
+        const grid = document.createElement('div');
+        grid.className = 'cal-grid';
+        dayNames.forEach((n) => {
+          const s = document.createElement('span');
+          s.className = 'cal-dow';
+          s.setAttribute('aria-hidden', 'true');
+          s.textContent = n;
+          grid.append(s);
+        });
+        const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+        for (let n = 1; n <= count; n++) {
+          const d = iso(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), n)));
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = String(n);
+          b.dataset.date = d;
+          b.setAttribute('aria-label', fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(at(d)));
+          if (n === 1) b.style.gridColumnStart = String(((first.getUTCDay() + 6) % 7) + 1);
+          b.disabled = d < today;
+          const edge = d === inEl.value || d === outEl.value;
+          b.className = edge ? 'edge' : inEl.value && outEl.value && d > inEl.value && d < outEl.value ? 'inside' : '';
+          b.setAttribute('aria-pressed', String(edge));
+          grid.append(b);
+        }
+        box.append(title, grid);
+        return box;
+      }));
+      prev.disabled = offset === 0;
+      next.disabled = offset >= LAST - 1;
+    };
+    const move = (n: number) => { offset = Math.min(LAST - 1, Math.max(0, offset + n)); draw(); };
+    prev.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    months.addEventListener('click', (e) => {
+      const d = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-date]')?.dataset.date;
+      if (!d) return;
+      if (picking && d >= add(inEl.value, minNights)) {
+        outEl.value = d;
+        picking = false;
+      } else {
+        inEl.value = d;
+        outEl.min = add(d, minNights);
+        outEl.value = '';
+        picking = true;
+      }
+      const err = form.querySelector<HTMLElement>('.form-error');
+      if (err) err.hidden = true;
+      draw();
+      months.querySelector<HTMLButtonElement>(`button[data-date="${d}"]`)?.focus({ preventScroll: true });
+    });
+    // Dates typed into the fields: wait for the form's own checks, then show them.
+    form.addEventListener('change', () => setTimeout(() => {
+      picking = !!inEl.value && !outEl.value;
+      if (inEl.value) {
+        const d = at(inEl.value);
+        const m = (d.getUTCFullYear() - y0) * 12 + d.getUTCMonth() - m0;
+        if (m >= 0 && m < LAST && (m < offset || m > offset + 1)) offset = Math.min(m, LAST - 1);
+      }
+      draw();
+    }));
+    draw();
+    cal.hidden = false;
+  }
+</script>

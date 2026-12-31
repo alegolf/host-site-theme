@@ -14,6 +14,7 @@ const GF = {
   lora: 'Lora:ital,wght@0,500;0,600;1,500',
   nunito: 'Nunito+Sans:wght@400;600;700',
   playfair: 'Playfair+Display:ital,wght@0,500;1,500',
+  interTight: 'Inter+Tight:wght@400;500;600;700',
   workSans: 'Work+Sans:wght@400;500;600',
 };
 const SERIF = "'Iowan Old Style', Georgia, serif";
@@ -53,10 +54,35 @@ export const THEME_META = {
       friendly: { label: 'Lora + Nunito Sans', families: [GF.lora, GF.nunito], vars: { '--font-display': `'Lora', ${SERIF}`, '--font-body': `'Nunito Sans', ${SANS}` } },
     },
   },
+  bold: {
+    label: 'Bold (big tight headlines, white space, river teal)',
+    // `derived`: softer and darker tints worked out from a custom accent colour.
+    accent: {
+      main: '--accent',
+      deep: '--accent-deep',
+      textOn: 'on-accent',
+      derived: {
+        '--mist': 'color-mix(in srgb, var(--accent) 16%, #fff)',
+        '--dark': 'color-mix(in srgb, var(--accent) 38%, #111416)',
+      },
+    },
+    paper: '#ffffff',
+    colours: {
+      default: { label: 'River teal', vars: {} },
+      terracotta: { label: 'Terracotta', vars: { '--accent': '#a0452b', '--accent-deep': '#7c3420', '--mist': '#f5e6e0', '--light': '#f8f5f3', '--dark': '#3a211a' } },
+      green: { label: 'Olive', vars: { '--accent': '#55622f', '--accent-deep': '#3f4a22', '--mist': '#e8ebdd', '--light': '#f5f6f2', '--dark': '#262c18' } },
+      navy: { label: 'Navy', vars: { '--accent': '#24456f', '--accent-deep': '#183252', '--mist': '#dfe7f1', '--light': '#f3f5f8', '--dark': '#15233a' } },
+    },
+    fonts: {
+      classic: { label: 'Inter Tight', families: [GF.interTight], vars: {} },
+      modern: { label: 'Fraunces + Inter Tight', families: [GF.fraunces, GF.interTight], vars: { '--font-display': `'Fraunces', ${SERIF}` } },
+      friendly: { label: 'Lora + Nunito Sans', families: [GF.lora, GF.nunito], vars: { '--font-display': `'Lora', ${SERIF}`, '--font-body': `'Nunito Sans', ${SANS}` } },
+    },
+  },
 };
 
 // Default accent per theme, used for the browser bar colour.
-const ACCENT_DEFAULT = { 'made-in-bow': '#23408e', editorial: '#1f4b4f' };
+const ACCENT_DEFAULT = { 'made-in-bow': '#23408e', editorial: '#1f4b4f', bold: '#2f6b70' };
 
 export const DEFAULT_THEME = 'made-in-bow';
 
